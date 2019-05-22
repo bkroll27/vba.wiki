@@ -1,0 +1,1508 @@
+VBS: 
+Option Explicit
+On Error Resume Next
+Dim xlApp
+Dim xlBook 
+Set xlApp = CreateObject("Excel.Application") 
+xlApp.DisplayAlerts = False 
+xlApp.Visible = False
+Set xlBook = xlApp.Workbooks.Open("\\Corp.XcelEnergy.com\SharedData\General-Offices-GO\SGRS\Report_Generator\VISR_Questions\Question_Engine\Question_Staging.xlsm", 0, False) 
+xlApp.Run "Question_Generator"
+xlBook.Close False
+Set xlBook = Nothing 
+xlApp.Quit 
+Set xlApp = Nothing 
+wscript.quit
+
+VBA:
+Sub Question_Generator()
+
+Application.DisplayAlerts = False 'to optimize the script
+
+
+Dim MyFolder As String
+Dim MyFile As String
+MyFolder = "\\Corp.XcelEnergy.com\SharedData\General-Offices-GO\SGRS\Report_Generator\VISR_Questions"
+         
+MyFile = Dir$(MyFolder & "\*VISR*" & ".xls*") ' open file containing VISR 'MyFile = Dir(MyFolder & "\*.xlsx") 'open any file in folder
+
+Do While MyFile <> ""
+Workbooks.Open fileName:=MyFolder & "\" & MyFile
+MyFile = Dir
+Loop
+
+With CreateObject("Scripting.FileSystemObject")
+    strExt = .GetExtensionName(ActiveWorkbook.Path)
+End With
+
+If StrComp(strExt, "xls", vbTextCompare) = 0 Then
+    MsgBox ("You've loaded an old Excel format into the generator. Please open the file and Save As to .xlsx format. Remove the .xls from the folder and run the generator again.")
+    Exit Sub
+End If
+
+
+'----
+Sheets.Add.Name = "Follow Up Questions" 'Adds sheet named staging to workbook
+
+Range("A4").Select
+    ActiveCell.FormulaR1C1 = "#" 'add header
+Range("B4").Select
+    ActiveCell.FormulaR1C1 = "Question #" 'add header
+Range("C4").Select
+    ActiveCell.FormulaR1C1 = "VISR Question" 'add header
+Range("D4").Select
+    ActiveCell.FormulaR1C1 = "Initial Vendor Response" 'add header
+Range("E4").Select
+    ActiveCell.FormulaR1C1 = "SGRS Follow Up Question" 'add header
+Range("F4").Select
+    ActiveCell.FormulaR1C1 = "Vendor Response" 'add header
+    
+'-- turn off gridlines
+ActiveWindow.DisplayGridlines = False
+    
+    'add visr question numbers
+    Range("B7").Formula = "=IF('General Controls'!J10<>""PASS"",'General Controls'!C10,""NA"")"
+
+    'add visr question text
+     Range("C7").Formula = "=IF('General Controls'!J10<>""PASS"",'General Controls'!D10,""NA"")"
+
+    'add initial vendor repsonse
+    Range("K7").Formula = "=IF(ISBLANK('General Controls'!E10),""Blank"",IF('General Controls'!E10=""Please Describe"",""Blank"",IF('General Controls'!J10<>""PASS"",'General Controls'!E10,""NA"")))"
+    
+    'add vendor comments
+    Range("L7").Formula = "=IF('General Controls'!G10 = """","""",IF('General Controls'!G10= ""Put attachment(s) here"", """", IF('General Controls'!G10 = ""If Ad-hoc, Please describe"", """", IF('General Controls'!G10=""Please Describe"", """", "" | Comments:"" & 'General Controls'!G10))))"
+    
+    'Concatenate repsone and vendor comments
+    Range("M7").Formula = "=CONCATENATE(K7,L7)"
+     
+    'input vendor response
+    Range("D7").Formula = "=M7"
+        
+   
+   'Autofill ranges of formulas
+        Range("K7:M7").Select
+        Selection.AutoFill Destination:=Range("K7:M147"), Type:=xlFillDefault 'autofill if formulas
+        
+        Range("B7:D7").Select
+        Selection.AutoFill Destination:=Range("B7:D147"), Type:=xlFillDefault 'autofill if formulas
+        
+            Columns("D:D").Select
+            Selection.Copy
+            Selection.PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+            :=False, Transpose:=False
+            Application.CutCopyMode = False
+             
+    
+    'add follow up question
+    Range("E7").Formula = "=IF(D7 = ""Blank"", ""Please answer"",IF(ISBLANK('General Controls'!K10),"""",IF('General Controls'!J10<>""Pass"",'General Controls'!K10,""NA"")))"
+
+    
+    Range("E7").Select
+    Selection.AutoFill Destination:=Range("E7:E147"), Type:=xlFillDefault 'autofill if formulas
+        
+    Cells.Select
+    Selection.Copy
+    Selection.PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+        :=False, Transpose:=False
+    Application.CutCopyMode = False
+    Range("B4").Select
+    
+    Columns("K:M").Select
+    Selection.ClearContents
+    Range("I1").Select
+'---
+'delete NA rows
+Dim Rng As Range
+Dim cel As Range
+     Set Rng = Range("B7:B200")
+     For i = Rng.Count To 1 Step -1
+             Set cel = Rng(i)
+             If cel.Value = "NA" Or cel.Value = "0" Then
+                     cel.EntireRow.Delete
+        
+             End If
+     Next
+
+'---
+'add sequencial numbering
+
+Dim ws As Worksheet
+Set ws = Worksheets("Follow Up Questions")
+
+Dim usedRows As Long
+
+usedRows = ws.Cells(ws.Rows.Count, "RC").End(xlUp).Row
+
+Range("A7").Select
+    ActiveCell.FormulaR1C1 = "1"
+    Range("A8").Select
+    ActiveCell.FormulaR1C1 = "=R[-1]C+1"
+    
+LastCol = Cells(2, Columns.Count).End(xlToLeft).Column
+ lastRow = Cells(Rows.Count, "B").End(xlUp).Row
+ Range("A8").AutoFill Destination:=Range("A8:A" & lastRow), Type:=xlFillDefault 'fill A column
+
+'--
+'add question grouping
+
+Range("G7").Formula = "=IF(B7>=1,IF(B7 <= 16, ""a"",(IF(B7>=17,IF(B7<=69,""b"",IF(B7>=70,IF(B7<=76,""c"",IF(B7>=77,IF(B7<=97,""d"",IF(B7>=98,IF(B7<=102,""e"",IF(B7=""5a"",""a"",IF(B7=""5b"",""a"",IF(B7=""15a"",""a"",IF(B7=""19a"",""b"",IF(B7=""19b"",""b"",IF(B7=""19c"",""b"",IF(B7=""19d"",""b"",IF(B7=""25a"",""b"",IF(B7=""29a"",""b"",IF(B7=""34a"",""b"",IF(B7=""43a"",""b"",IF(B7=""44a"",""b"",IF(B7=""68a"",""b"",IF(B7=""68b"",""b"",IF(B7=""68c"",""b"",IF(B7=""70a"",""c"",IF(B7=""71b"",""c"",IF(B7=""76a"",""c"",IF(B7=""76b"",""c"",IF(B7=""76c"",""c"",IF(B7=""76d"",""c"",IF(B7=""89a"",""d"",IF(B7=""97a"",""d"",IF(B7=""102a"",""e"","""")))))))))))))))))))))))))))))))))))"
+ 
+LastCol = Cells(2, Columns.Count).End(xlToLeft).Column
+ lastRow = Cells(Rows.Count, "B").End(xlUp).Row
+ Range("G7").AutoFill Destination:=Range("G7:G" & lastRow), Type:=xlFillDefault 'fill G column
+'--
+'add question grouping round 2
+
+Range("H7").Formula = "=IF(G7<>G6,IF(G7=G8,CONCATENATE(G7,1),IF(G7<>G8,CONCATENATE(G7,1),"""")))"
+LastCol = Cells(2, Columns.Count).End(xlToLeft).Column
+ lastRow = Cells(Rows.Count, "B").End(xlUp).Row
+ Range("H7").AutoFill Destination:=Range("H7:H" & lastRow), Type:=xlFillDefault 'fill H colu
+
+
+'copy paste values
+
+Cells.Select
+    Selection.Copy
+    Selection.PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+        :=False, Transpose:=False
+    Application.CutCopyMode = False
+    Range("B4").Select
+
+'----
+'add color to every other row
+
+lastRow = Range("A7").End(xlDown).Row
+
+For Each Cell In Range("A7:F" & lastRow) ''change range accordingly
+    If Cell.Row Mod 2 = 0 Then ''highlights row 2,4,6 etc|= 0 highlights 1,3,5
+    With Cell.Interior
+    .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent3
+        .TintAndShade = 0.799981688894314
+        .PatternTintAndShade = 0
+    End With
+    '.ColorIndex = 15 ''color to preference
+    Else
+        Cell.Interior.ColorIndex = xlNone ''color to preference or remove
+    End If
+Next Cell
+'---
+'formatting
+ Rows("1:3").Select
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorDark1
+        .TintAndShade = 0
+        .PatternTintAndShade = 0
+    End With
+    Columns("G:AE").Select
+    With Selection.Interior
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorDark1
+        .TintAndShade = 0
+        .PatternTintAndShade = 0
+    End With
+    Columns("C:F").Select
+    Selection.ColumnWidth = 30
+    Rows("4:4").Select
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlBottom
+        .WrapText = False
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = False
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Columns("A:F").Select
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .WrapText = False
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = False
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Range("A5:F5").Select
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent6
+        .TintAndShade = 0
+        .PatternTintAndShade = 0
+    End With
+    Range("A5:F5").Select
+    ActiveCell.FormulaR1C1 = "General Controls Tab"
+    Range("A6:F6").Select
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    Range("A3:F3").Select
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorDark1
+        .TintAndShade = -0.349986266670736
+        .PatternTintAndShade = 0
+    End With
+    Range("C3").Select
+    ActiveCell.FormulaR1C1 = ""
+    Range("A3:F3").Select
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    Range("A3:F3").Select
+    ActiveCell.FormulaR1C1 = _
+        "=""Vendor Information Security Review (VISR) Follow Up Questions - "" & 'Business Information'!R[11]C[4]"
+    Range("A3:F3").Select
+    Range("A3:F5").Select
+    Selection.Borders(xlDiagonalDown).LineStyle = xlNone
+    Selection.Borders(xlDiagonalUp).LineStyle = xlNone
+    With Selection.Borders(xlEdgeLeft)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeTop)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeBottom)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeRight)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlInsideVertical)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlInsideHorizontal)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    Range("A3:F3").Select
+    Selection.Font.Size = 12
+    Rows("3:3").RowHeight = 22
+Range("A4:F4").Select
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorDark1
+        .TintAndShade = -0.149998474074526
+        .PatternTintAndShade = 0
+    End With
+    Selection.Font.Bold = True
+    Cells.Select
+    With Selection.Font
+        .Name = "Calibri"
+        .Strikethrough = False
+        .Superscript = False
+        .Subscript = False
+        .OutlineFont = False
+        .Shadow = False
+        .Underline = xlUnderlineStyleNone
+        .ColorIndex = xlAutomatic
+        .TintAndShade = 0
+        .ThemeFont = xlThemeFontMinor
+    End With
+    Range("A3:F3").Select
+    Selection.Font.Bold = True
+    Range("A5:F5").Select
+    Selection.Font.Bold = True
+    Range("A5:F5").Select
+    Range(Selection, Selection.End(xlDown)).Select
+    Range(Selection, Selection.End(xlDown)).Select
+    Selection.Borders(xlDiagonalDown).LineStyle = xlNone
+    Selection.Borders(xlDiagonalUp).LineStyle = xlNone
+    With Selection.Borders(xlEdgeLeft)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeTop)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeBottom)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeRight)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlInsideVertical)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlInsideHorizontal)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+
+Range("D1").Select
+ActiveSheet.Pictures.Insert ("\\Corp.XcelEnergy.com\SharedData\General-Offices-GO\SGRS\Report_Generator\VISR_Questions\Elements\Logo.jpg")
+
+Rows("2:2").RowHeight = 33.6
+    ActiveSheet.Shapes.Range(Array("Picture 1")).Select
+    Selection.ShapeRange.IncrementLeft -1.8
+    Range("A1").Select
+
+Range("A7:F7").Select
+    Range(Selection, Selection.End(xlDown)).Select
+    Selection.Borders(xlDiagonalDown).LineStyle = xlNone
+    Selection.Borders(xlDiagonalUp).LineStyle = xlNone
+    With Selection.Borders(xlEdgeLeft)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeTop)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeBottom)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeRight)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlInsideVertical)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlInsideHorizontal)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    Range("A1").Select
+
+  
+'-- add row for Risk Management and format
+Dim rngA As Range
+Dim rngFoundA As Range
+
+Set rngA = Range("H:H")
+Set rngFoundA = rngA.Find("a1")
+
+If Not rngFoundA Is Nothing Then
+    Cells.Find(What:="a1", After:=ActiveCell, LookIn:=xlValues _
+, LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext _
+, MatchCase:=False, SearchFormat:=False).Activate
+
+ActiveCell.Offset(0, 0).EntireRow.Insert
+
+ActiveCell.Offset(RowOffset:=0, ColumnOffset:=-7).Activate
+Dim newRange As Range
+Set newRange = Range(ActiveCell, ActiveCell.Offset(0, 5))
+newRange.Select
+ 
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent6
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    ActiveCell.FormulaR1C1 = "Risk Management"
+    ActiveCell.Font.Bold = True
+    Range("A1").Select
+Else:
+
+End If
+    
+
+'-- add row for Operation Security and format
+Dim rngB As Range
+Dim rngFoundB As Range
+
+Set rngB = Range("H:H")
+Set rngFoundB = rngB.Find("b1")
+
+If Not rngFoundB Is Nothing Then
+    Cells.Find(What:="b1", After:=ActiveCell, LookIn:=xlValues _
+, LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext _
+, MatchCase:=False, SearchFormat:=False).Activate
+
+ActiveCell.Offset(0, 0).EntireRow.Insert
+
+Cells.Find(What:="b1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+    
+ActiveCell.Offset(RowOffset:=-1, ColumnOffset:=-7).Activate
+  
+Dim newRange1 As Range
+Set newRange1 = Range(ActiveCell, ActiveCell.Offset(0, 5))
+newRange1.Select
+ 
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent6
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    ActiveCell.FormulaR1C1 = "Operational Security"
+    ActiveCell.Font.Bold = True
+    Range("A1").Select
+Else:
+End If
+    
+'-- add row for Privacy Profile and format
+Dim rngC As Range
+Dim rngFoundC As Range
+
+Set rngC = Range("H:H")
+Set rngFoundC = rngC.Find("c1")
+
+If Not rngFoundC Is Nothing Then
+
+Cells.Find(What:="c1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+
+ActiveCell.Offset(0, 0).EntireRow.Insert
+
+Cells.Find(What:="c1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+    
+ActiveCell.Offset(RowOffset:=-1, ColumnOffset:=-7).Activate
+  
+Dim newRange2 As Range
+Set newRange2 = Range(ActiveCell, ActiveCell.Offset(0, 5))
+newRange2.Select
+ 
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent6
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    ActiveCell.FormulaR1C1 = "Privacy Profile"
+    ActiveCell.Font.Bold = True
+    Range("A1").Select
+Else:
+End If
+
+'-- add row for User Access Security and format
+Dim rngD As Range
+Dim rngFoundD As Range
+
+Set rngD = Range("H:H")
+Set rngFoundD = rngD.Find("d1")
+
+If Not rngFoundD Is Nothing Then
+Cells.Find(What:="d1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+
+ActiveCell.Offset(0, 0).EntireRow.Insert
+
+Cells.Find(What:="d1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+    
+ActiveCell.Offset(RowOffset:=-1, ColumnOffset:=-7).Activate
+  
+Dim newRange3 As Range
+Set newRange3 = Range(ActiveCell, ActiveCell.Offset(0, 5))
+newRange3.Select
+ 
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent6
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    ActiveCell.FormulaR1C1 = "User Access Security"
+    ActiveCell.Font.Bold = True
+    Range("A1").Select
+Else:
+End If
+'-- add row for Others and format
+Dim rngE As Range
+Dim rngFoundE As Range
+
+Set rngE = Range("H:H")
+Set rngFoundE = rngE.Find("e1")
+
+If Not rngFoundE Is Nothing Then
+Cells.Find(What:="e1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+
+ActiveCell.Offset(0, 0).EntireRow.Insert
+
+Cells.Find(What:="e1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+    
+ActiveCell.Offset(RowOffset:=-1, ColumnOffset:=-7).Activate
+  
+Dim newRange4 As Range
+Set newRange4 = Range(ActiveCell, ActiveCell.Offset(0, 5))
+newRange4.Select
+ 
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent6
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    ActiveCell.FormulaR1C1 = "Others"
+    ActiveCell.Font.Bold = True
+Else
+End If
+
+'----
+'check if Application Controls sheet exists
+For ac = 1 To Worksheets.Count
+    If Worksheets(ac).Name = "Application Controls" Then
+        exists = True
+    End If
+Next ac
+
+If Not exists Then
+            Columns("G:H").Select
+            Selection.ClearContents
+            Range("AE1").Formula = "=""VISR Follow Up Questions"" &"" - "" &'Business Information'!E14"
+            Cells.Select
+            Selection.Copy
+            Selection.PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+            :=False, Transpose:=False
+            Application.CutCopyMode = False
+            Range("A1").Select
+            Worksheets("Business Information").Delete
+            Worksheets("General Controls").Delete
+            Dim fileName As String
+            fileName = Range("AE1").Text & ".xlsx"
+            ActiveWorkbook.SaveAs fileName:=MyFolder & "\" & fileName
+                Exit Sub
+            End If
+            
+'delete row six
+Rows("6:6").Select
+   Selection.Delete Shift:=xlUp
+
+'---
+'----------------------------------APPLICATION CONTROLS------------------------------------------------------------------------------------------
+
+Sheets.Add.Name = "Follow Up Questions 2" 'Adds sheet named staging to workbook
+
+    
+    'add visr question numbers
+    Range("B7").Formula = "=IF('Application Controls'!J14<>""Pass"",'Application Controls'!C14,""NA"")"
+
+    'add visr question text
+     Range("C7").Formula = "=IF('Application Controls'!J14<>""Pass"",'Application Controls'!D14,""NA"")"
+
+    'add initial vendor repsonse
+    Range("K7").Formula = "=IF(ISBLANK('Application Controls'!E14),""Blank"",IF('Application Controls'!E14=""Please Describe"",""Blank"",IF('Application Controls'!J14<>""Pass"",'Application Controls'!E14,""NA"")))"
+    
+    'add vendor comments
+    Range("L7").Formula = "=IF('Application Controls'!G14 = """","""",IF('Application Controls'!G14= ""Put attachment(s) here"", """", IF('Application Controls'!G14 = ""If Ad-hoc, Please describe"", """", IF('Application Controls'!G14=""Please Describe"", """",IF('Application Controls'!G14=""Please Describe "", """",IF('Application Controls'!G14=""Please attach Report of Compliance or Attestation of Compliance report"", """", "" | Comments:"" & 'Application Controls'!G14))))))"
+
+    
+    'Concatenate repsone and vendor comments
+    Range("M7").Formula = "=CONCATENATE(K7,L7)"
+     
+    'input vendor response
+    Range("D7").Formula = "=M7"
+        
+   
+   'Autofill ranges of formulas
+        Range("K7:M7").Select
+        Selection.AutoFill Destination:=Range("K7:M143"), Type:=xlFillDefault 'autofill if formulas
+        
+        Range("B7:D7").Select
+        Selection.AutoFill Destination:=Range("B7:D143"), Type:=xlFillDefault 'autofill if formulas
+        
+            Columns("D:D").Select
+            Selection.Copy
+            Selection.PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+            :=False, Transpose:=False
+            Application.CutCopyMode = False
+             
+    
+    'add follow up question
+    Range("E7").Formula = "=IF(D7 = ""Blank"", ""Please answer"",IF(ISBLANK('Application Controls'!K14),"""", IF('Application Controls'!J14<>""Pass"",'Application Controls'!K14,"""")))"
+    Range("E7").Select
+    Selection.AutoFill Destination:=Range("E7:E143"), Type:=xlFillDefault 'autofill if formulas
+        
+    Cells.Select
+    Selection.Copy
+    Selection.PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+        :=False, Transpose:=False
+    Application.CutCopyMode = False
+    Range("B4").Select
+    
+    Columns("K:M").Select
+    Selection.ClearContents
+    Range("I1").Select
+'---
+'delete NA rows
+Dim Rng021 As Range
+Dim cel021 As Range
+     Set Rng021 = Range("B7:B200")
+     For i021 = Rng021.Count To 1 Step -1
+             Set cel021 = Rng021(i021)
+             If cel021.Value = "NA" Or cel021.Value = "0" Then
+                     cel021.EntireRow.Delete
+             End If
+     Next
+
+'---
+'add sequencial numbering
+
+Dim ws01 As Worksheet
+Set ws01 = Worksheets("Follow Up Questions")
+
+Dim usedRows01 As Long
+
+usedRows01 = ws01.Cells(ws01.Rows.Count, "RC").End(xlUp).Row
+
+Range("A7").Select
+    ActiveCell.FormulaR1C1 = "1"
+    Range("A8").Select
+    ActiveCell.FormulaR1C1 = "=R[-1]C+1"
+    
+LastCol02 = Cells(2, Columns.Count).End(xlToLeft).Column
+ lastRow02 = Cells(Rows.Count, "B").End(xlUp).Row
+ Range("A8").AutoFill Destination:=Range("A8:A" & lastRow02), Type:=xlFillDefault 'fill A column
+
+'--
+'add question grouping
+
+Range("G7").Formula = "=IF(B7>=2,IF(B7 <= 5, ""a"",IF(B7>=6,IF(B7<=37,""b"",IF(B7=""6a"",""b"",IF(B7=""13a"",""b"",IF(B7=""20a"",""b"",IF(B7=""20b"",""b"",IF(B7=""20c"",""b"",IF(B7=""20d"",""b"",IF(B7=""20e"",""b"", IF(B7=""20f"",""b"",IF(B7=""20g"",""b"",IF(B7=""22a"",""b"",IF(B7=""23a"",""b"",IF(B7=""24a"",""b"",IF(B7=""25a"",""b"",IF(B7=""36a"",""b"", IF(B7=""36b"",""b"",IF(B7=""36a"",""b"",IF(B7>=57,IF(B7<= 68, ""c"", IF(B7=""41a"",""c"",IF(B7=""54a"",""c"",IF(B7=""54b"",""c"",IF(B7=""56a"",""c"",IF(B7=""56b"",""c"",IF(B7>=57,IF(B7 <= 68, ""d"", IF(B7=""68a"",""d"",IF(B7=""68b"",""d"",IF(B7=""68c"",""d"", IF(B7=""69"",""e"",IF(B7=""69a"",""e"",IF(B7=""69b"",""e"", IF(B7=""69c"",""e"", IF(B7=""69d"",""e"",IF(B7=""69e"",""e"",IF(B7=""69f"",""e"", IF(B7>=70,IF(B7<=83,""f"", IF(B7 = ""70a"",""f"",IF(B7=""70b"",""f"",IF(B7=""70c"",""f"",IF(B7=""70d"",""f"",IF(B7=""82a"",""f"",""""))))))))))))))))))))))))))))))))))))))))))))))"
+ 
+LastCol03 = Cells(2, Columns.Count).End(xlToLeft).Column
+ lastRow03 = Cells(Rows.Count, "B").End(xlUp).Row
+ Range("G7").AutoFill Destination:=Range("G7:G" & lastRow03), Type:=xlFillDefault 'fill G column
+'--
+'add question grouping round 2
+
+Range("H7").Formula = "=IF(G7<>G6,IF(G7=G8,CONCATENATE(G7,1),IF(G7<>G8,CONCATENATE(G7,1),"""")))"
+LastCol = Cells(2, Columns.Count).End(xlToLeft).Column
+ lastRow = Cells(Rows.Count, "B").End(xlUp).Row
+ Range("H7").AutoFill Destination:=Range("H7:H" & lastRow), Type:=xlFillDefault 'fill H colu
+
+
+'copy paste values
+
+Cells.Select
+    Selection.Copy
+    Selection.PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+        :=False, Transpose:=False
+    Application.CutCopyMode = False
+    Range("B4").Select
+
+'----
+'add color to every other row
+
+lastRow = Range("A7").End(xlDown).Row
+
+For Each Cell In Range("A7:F" & lastRow) ''change range accordingly
+    If Cell.Row Mod 2 = 0 Then ''highlights row 2,4,6 etc|= 0 highlights 1,3,5
+    With Cell.Interior
+    .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent3
+        .TintAndShade = 0.799981688894314
+        .PatternTintAndShade = 0
+    End With
+    '.ColorIndex = 15 ''color to preference
+    Else
+        Cell.Interior.ColorIndex = xlNone ''color to preference or remove
+    End If
+Next Cell
+'---
+'formatting
+ Rows("1:3").Select
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorDark1
+        .TintAndShade = 0
+        .PatternTintAndShade = 0
+    End With
+    Columns("G:AE").Select
+    With Selection.Interior
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorDark1
+        .TintAndShade = 0
+        .PatternTintAndShade = 0
+    End With
+    Columns("C:F").Select
+    Selection.ColumnWidth = 30
+    Rows("4:4").Select
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlBottom
+        .WrapText = False
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = False
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Columns("A:F").Select
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .WrapText = False
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = False
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Range("A6:F6").Select
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent6
+        .TintAndShade = 0
+        .PatternTintAndShade = 0
+    End With
+    Range("A6:F6").Select
+    ActiveCell.FormulaR1C1 = "Application Controls Tab"
+    Selection.Merge
+    Range("A3:F3").Select
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorDark1
+        .TintAndShade = -0.349986266670736
+        .PatternTintAndShade = 0
+    End With
+    Range("C3").Select
+    ActiveCell.FormulaR1C1 = ""
+    Range("A3:F3").Select
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    Range("A3:F3").Select
+    ActiveCell.FormulaR1C1 = _
+        "=""Vendor Information Security Review (VISR) Follow Up Questions -"" & 'Business Information'!R[11]C[4]"
+    Range("A3:F3").Select
+    Range("A3:F5").Select
+    Selection.Borders(xlDiagonalDown).LineStyle = xlNone
+    Selection.Borders(xlDiagonalUp).LineStyle = xlNone
+    With Selection.Borders(xlEdgeLeft)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeTop)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeBottom)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeRight)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlInsideVertical)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlInsideHorizontal)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    Range("A3:F3").Select
+    Selection.Font.Size = 12
+    Rows("3:3").RowHeight = 22
+Range("A4:F4").Select
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorDark1
+        .TintAndShade = -0.149998474074526
+        .PatternTintAndShade = 0
+    End With
+    Selection.Font.Bold = True
+    Cells.Select
+    With Selection.Font
+        .Name = "Calibri"
+        .Strikethrough = False
+        .Superscript = False
+        .Subscript = False
+        .OutlineFont = False
+        .Shadow = False
+        .Underline = xlUnderlineStyleNone
+        .ColorIndex = xlAutomatic
+        .TintAndShade = 0
+        .ThemeFont = xlThemeFontMinor
+    End With
+    Range("A3:F3").Select
+    Selection.Font.Bold = True
+    Range("A6:F6").Select
+    Selection.Font.Bold = True
+    Range("A6:F6").Select
+    Range(Selection, Selection.End(xlDown)).Select
+    Range(Selection, Selection.End(xlDown)).Select
+    Selection.Borders(xlDiagonalDown).LineStyle = xlNone
+    Selection.Borders(xlDiagonalUp).LineStyle = xlNone
+    With Selection.Borders(xlEdgeLeft)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeTop)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeBottom)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeRight)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlInsideVertical)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlInsideHorizontal)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+
+Range("A7:F7").Select
+    Range(Selection, Selection.End(xlDown)).Select
+    Selection.Borders(xlDiagonalDown).LineStyle = xlNone
+    Selection.Borders(xlDiagonalUp).LineStyle = xlNone
+    With Selection.Borders(xlEdgeLeft)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeTop)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeBottom)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlEdgeRight)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlInsideVertical)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    With Selection.Borders(xlInsideHorizontal)
+        .LineStyle = xlContinuous
+        .ColorIndex = 0
+        .TintAndShade = 0
+        .Weight = xlThin
+    End With
+    Range("A1").Select
+    
+'-- add row for Required Information
+Dim rngA1 As Range
+Dim rngFoundA1 As Range
+
+Set rngA1 = Range("H:H")
+Set rngFoundA1 = rngA1.Find("a1")
+
+If Not rngFoundA1 Is Nothing Then
+Cells.Find(What:="a1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+
+ActiveCell.Offset(0, 0).EntireRow.Insert
+
+Cells.Find(What:="a1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+    
+ActiveCell.Offset(RowOffset:=-1, ColumnOffset:=-7).Activate
+  
+Dim newRange11 As Range
+Set newRange11 = Range(ActiveCell, ActiveCell.Offset(0, 5))
+newRange11.Select
+ 
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent6
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    ActiveCell.FormulaR1C1 = "Required Information"
+    ActiveCell.Font.Bold = True
+    Range("A1").Select
+Else:
+End If
+
+'-- add row for Application/Service Security format
+Dim rngB1 As Range
+Dim rngFoundB1 As Range
+
+Set rngB1 = Range("H:H")
+Set rngFoundB1 = rngB1.Find("b1")
+
+If Not rngFoundB1 Is Nothing Then
+Cells.Find(What:="b1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+
+ActiveCell.Offset(0, 0).EntireRow.Insert
+
+Cells.Find(What:="b1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+    
+ActiveCell.Offset(RowOffset:=-1, ColumnOffset:=-7).Activate
+  
+Dim newRange12 As Range
+Set newRange12 = Range(ActiveCell, ActiveCell.Offset(0, 5))
+newRange12.Select
+ 
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent6
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    ActiveCell.FormulaR1C1 = "Application/Service Security"
+    ActiveCell.Font.Bold = True
+    Range("A1").Select
+Else:
+End If
+    
+'-- add row for Privacy Profile and format
+Dim rngC1 As Range
+Dim rngFoundC1 As Range
+
+Set rngC1 = Range("H:H")
+Set rngFoundC1 = rngC1.Find("c1")
+
+If Not rngFoundC1 Is Nothing Then
+Cells.Find(What:="c1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+
+ActiveCell.Offset(0, 0).EntireRow.Insert
+
+Cells.Find(What:="c1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+    
+ActiveCell.Offset(RowOffset:=-1, ColumnOffset:=-7).Activate
+  
+Dim newRange13 As Range
+Set newRange13 = Range(ActiveCell, ActiveCell.Offset(0, 5))
+newRange13.Select
+ 
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent6
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    ActiveCell.FormulaR1C1 = "Data Security"
+    ActiveCell.Font.Bold = True
+    Range("A1").Select
+
+Else:
+End If
+
+'-- add row for Cloud Computing
+Dim rngD1 As Range
+Dim rngFoundD1 As Range
+
+Set rngD1 = Range("H:H")
+Set rngFoundD1 = rngD1.Find("d1")
+
+If Not rngFoundD1 Is Nothing Then
+Cells.Find(What:="d1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+
+ActiveCell.Offset(0, 0).EntireRow.Insert
+
+Cells.Find(What:="d1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+    
+ActiveCell.Offset(RowOffset:=-1, ColumnOffset:=-7).Activate
+  
+Dim newRange14 As Range
+Set newRange14 = Range(ActiveCell, ActiveCell.Offset(0, 5))
+newRange14.Select
+ 
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent6
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    ActiveCell.FormulaR1C1 = "Cloud Computing (Applicable only if you are using a cloud-based solution)"
+    ActiveCell.Font.Bold = True
+    Range("A1").Select
+Else:
+End If
+    
+'-- add row for Mobile
+Dim rngE1 As Range
+Dim rngFoundE1 As Range
+
+Set rngE1 = Range("H:H")
+Set rngFoundE1 = rngE1.Find("e1")
+
+If Not rngFoundE1 Is Nothing Then
+Cells.Find(What:="e1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+
+ActiveCell.Offset(0, 0).EntireRow.Insert
+
+Cells.Find(What:="e1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+    
+ActiveCell.Offset(RowOffset:=-1, ColumnOffset:=-7).Activate
+  
+Dim newRange15 As Range
+Set newRange15 = Range(ActiveCell, ActiveCell.Offset(0, 5))
+newRange15.Select
+ 
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent6
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    ActiveCell.FormulaR1C1 = "Mobile (Applicable only if you are you are providing a mobile solution to Xcel Energy)"
+    ActiveCell.Font.Bold = True
+Else:
+End If
+
+'-- add row for Other
+Dim rngF1 As Range
+Dim rngFoundF1 As Range
+
+Set rngF1 = Range("H:H")
+Set rngFoundF1 = rngF1.Find("f1")
+
+If Not rngFoundF1 Is Nothing Then
+Cells.Find(What:="f1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+
+ActiveCell.Offset(0, 0).EntireRow.Insert
+
+Cells.Find(What:="f1", After:=ActiveCell, LookIn:=xlValues, _
+LookAt:=xlPart, SearchOrder:=xlByColumns, SearchDirection:=xlNext, _
+MatchCase:=False, SearchFormat:=False).Activate
+    
+ActiveCell.Offset(RowOffset:=-1, ColumnOffset:=-7).Activate
+  
+Dim newRange16 As Range
+Set newRange16 = Range(ActiveCell, ActiveCell.Offset(0, 5))
+newRange16.Select
+ 
+    With Selection
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = True
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+    End With
+    Selection.Merge
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .ThemeColor = xlThemeColorAccent6
+        .TintAndShade = 0.599993896298105
+        .PatternTintAndShade = 0
+    End With
+    ActiveCell.FormulaR1C1 = "Other"
+    ActiveCell.Font.Bold = True
+Else:
+End If
+   
+'---- final cleanup
+    Columns("G:H").Select
+    Selection.ClearContents
+    
+     
+     
+'--- migrate to follow up questions final sheet
+ Sheets("Follow Up Questions 2").Select
+    Range("A6:F6").Select
+    Range(Selection, Selection.End(xlDown)).Select
+    Selection.Copy
+    Sheets("Follow Up Questions").Select
+    Range("A5:F5").Select
+    Selection.End(xlDown).Select
+    ActiveCell.Offset(RowOffset:=1, ColumnOffset:=0).Activate
+    ActiveSheet.Paste
+    
+    Range("A1").Select
+
+   
+'---- final cleanup
+    
+    
+    Columns("G:H").Select
+    Selection.ClearContents
+    
+     Range("AE1").Formula = "=""VISR Follow Up Questions"" &"" - "" &'Business Information'!E14"
+    
+    Cells.Select
+    Selection.Copy
+    Selection.PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+        :=False, Transpose:=False
+    Application.CutCopyMode = False
+    Range("A1").Select
+
+     
+     Worksheets("Business Information").Delete
+     Worksheets("General Controls").Delete
+     Worksheets("Follow Up Questions 2").Delete
+     Worksheets("Application Controls").Delete
+     
+Dim fileName02 As String
+fileName02 = Range("AE1").Text & ".xlsx"
+ActiveWorkbook.SaveAs fileName:=MyFolder & "\" & fileName02
+
+End Sub
+
+
+
