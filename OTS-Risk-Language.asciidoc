@@ -1,0 +1,110 @@
+This is Word VBA, not excel
+
+VBS:
+Option Explicit
+On Error Resume Next
+Dim wdApp
+Dim wdBook 
+Set wdApp = CreateObject("Word.Application") 
+
+wdApp.DisplayAlerts = False 
+wdApp.Visible = False
+
+Set wdBook = wdApp.Documents.Open("\\Corp.XcelEnergy.com\SharedData\General-Offices-Go\SGRS\Report_Generator\OTS_Findings_Language\Findings_Engine\NPTFinding_OTS.dotm")
+
+wdApp.Run "Replce"
+
+'Set wdBook = Nothing
+'Set wdApp = Nothing
+
+'xlBook.Close 'True
+'Set xlBook = Nothing 
+wdApp.Quit 
+'Set xlApp = Nothing 
+'wscript.quit
+
+
+VBA:
+Sub Replce()
+'
+' Replace Macro
+    
+    vname = InputBox("Enter the Vendor Name")
+    
+    Options.DefaultHighlightColorIndex = wdNoHighlight
+    With ActiveDocument.Range.Find
+      .Text = "[YEAR]"
+      .Replacement.Text = InputBox("Enter the YEAR the (S)VRA was conducted.")
+      .Replacement.ClearFormatting
+      .Replacement.Font.Italic = False
+      .Replacement.Font.Bold = False
+      .Replacement.Font.Name = "Calibri"
+      .Replacement.Font.Size = 11
+      .Replacement.Font.ColorIndex = wdBlack
+      .Forward = True
+      .Wrap = wdFindContinue
+      .Format = True
+      
+      .Execute Replace:=wdReplaceAll
+    End With
+    
+    With ActiveDocument.Range.Find
+      .Text = "[VENDOR]"
+      .Replacement.Text = vname
+      .Replacement.ClearFormatting
+      .Replacement.Font.Italic = False
+      .Replacement.Font.Bold = False
+      .Replacement.Font.Name = "Calibri"
+      .Replacement.Font.Size = 11
+      .Replacement.Font.ColorIndex = wdBlack
+      .Forward = True
+      .Wrap = wdFindContinue
+      .Format = True
+     
+      .Execute Replace:=wdReplaceAll
+    End With
+    
+        With ActiveDocument.Range.Find
+      .Text = "[DATA_LEVEL]"
+      .Replacement.Text = InputBox("Data Level (ex: UI, II, CI, CRI)")
+      .Replacement.ClearFormatting
+      .Replacement.Font.Italic = False
+      .Replacement.Font.Bold = False
+      .Replacement.Font.Name = "Calibri"
+      .Replacement.Font.Size = 11
+      .Replacement.Font.ColorIndex = wdBlack
+      .Forward = True
+      .Wrap = wdFindContinue
+      .Format = True
+     
+      .Execute Replace:=wdReplaceAll
+    End With
+    
+ With ActiveDocument.Range.Find
+      .Text = "[DATA_ELEMENTS]"
+      .Replacement.Text = InputBox("Data Elements(ex: SSN, Address, and Bank Records)")
+      .Replacement.ClearFormatting
+      .Replacement.Font.Italic = False
+      .Replacement.Font.Bold = False
+      .Replacement.Font.Name = "Calibri"
+      .Replacement.Font.Size = 11
+      .Replacement.Font.ColorIndex = wdBlack
+      .Forward = True
+      .Wrap = wdFindContinue
+      .Format = True
+     
+      .Execute Replace:=wdReplaceAll
+    End With
+    
+ActiveDocument.SaveAs2 FileName:= _
+"\\Corp.XcelEnergy.com\SharedData\General-Offices-Go\SGRS\Report_Generator\OTS_Findings_Language\NPTFinding - " & vname & ".docx", _
+FileFormat:=wdFormatXMLDocument
+    
+   ' With Application.Dialogs(wdDialogFileSaveAs)
+   ' .Name = "C:\Users\234564\Desktop\Automation_Demo\OTS_Findings_Language\NTPFinding" & vname & ".docx"
+   ' .Format = wdFormatXMLDocument
+   ' .Show
+'End With
+
+
+End Sub
