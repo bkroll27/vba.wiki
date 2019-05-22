@@ -1,0 +1,18 @@
+General Controls groupings	AC groupings	
+=IF(B7>=1,IF(B7 <= 16, "a",(IF(B7>=17,IF(B7<=69,"b",IF(B7>=70,IF(B7<=76,"c",IF(B7>=77,IF(B7<=97,"d",IF(B7>=98,IF(B7<=102,"e",IF(B7="5a","a",IF(B7="5b","a",IF(B7="15a","a",IF(B7="19a","b",IF(B7="19b","b",IF(B7="19c","b",IF(B7="19d","b",IF(B7="25a","b",IF(B7="29a","b",IF(B7="34a","b",IF(B7="43a","b",IF(B7="44a","b",IF(B7="68a","b",IF(B7="68b","b",IF(B7="68c","b",IF(B7="70a","c",IF(B7="71b","c",IF(B7="76a","c",IF(B7="76b","c",IF(B7="76c","c",IF(B7="76d","c",IF(B7="89a","d",IF(B7="97a","d",IF(B7="102a","e","")))))))))))))))))))))))))))))))))))	=IF(B7>=2,IF(B7 <= 5, "a",IF(B7>=6,IF(B7<=37,"b",IF(B7="6a","b",IF(B7="13a","b",IF(B7="20a","b",IF(B7="20b","b",IF(B7="20c","b",IF(B7="20d","b",IF(B7="20e","b", IF(B7="20f","b",IF(B7="20g","b",IF(B7="22a","b",IF(B7="23a","b",IF(B7="24a","b",IF(B7="25a","b",IF(B7="36a","b", IF(B7="36b","b",IF(B7="36a","b",IF(B7>=57,IF(B7<= 68, "c", IF(B7="41a","c",IF(B7="54a","c",IF(B7="54b","c",IF(B7="56a","c",IF(B7="56b","c",IF(B7>=57,IF(B7 <= 68, "d", IF(B7="68a","d",IF(B7="68b","d",IF(B7="68c","d", IF(B7="69","e",IF(B7="69a","e",IF(B7="69b","e", IF(B7="69c","e", IF(B7="69d","e",IF(B7="69e","e",IF(B7="69f","e", IF(B7>=70,IF(B7<=83,"f", IF(B7 = "70a","f",IF(B7="70b","f",IF(B7="70c","f",IF(B7="70d","f",IF(B7="82a","f",""))))))))))))))))))))))))))))))))))))))))))))))	
+		
+DON'T FORGET TO ADD DOUBLE QUOTES BEFORE RUNNING IN A VBA SCRIPT!		
+VISR Question Numbers | Column C in General Controls | Column B in Questionnaire		
+=IF('General Controls'!J10="FAIL",'General Controls'!C10,IF('General Controls'!J10="REVIEW",'General Controls'!C10,IF('General Controls'!J10="Fail-Follow up w/Bruce",'General Controls'!C10,"NA")))		
+		
+VISR Question Text | Column D in General Controls | Column C in Questionnaire		
+=IF('General Controls'!J10="FAIL",'General Controls'!D10,IF('General Controls'!J10="REVIEW",'General Controls'!D10,IF('General Controls'!J10="Fail-Follow up w/Bruce",'General Controls'!D10,"NA")))		
+		
+VISR Initial Repsonse | Column E in General Controls | Column D in Questionnaire		
+=IF(ISBLANK('General Controls'!E10),"Blank",IF('General Controls'!J10="FAIL",'General Controls'!E10,IF('General Controls'!J10="REVIEW",'General Controls'!E10,IF('General Controls'!J10="Fail-Follow up w/Bruce",'General Controls'!E10,"NA"))))		
+		
+VISR Follow Up Question | Column K in General Controls | Column E in Questionnaire		
+=IF(D7="Blank","Please answer",IF('General Controls'!J10="FAIL",'General Controls'!K10,IF('General Controls'!J10="REVIEW",'General Controls'!K10,IF('General Controls'!J10="Fail-Follow up w/Bruce",'General Controls'!K10,IF('General Controls'!J10="Review-Follow up w/Bruce",'General Controls'!K10,"NA")))))	=IF(ISBLANK('Application Controls'!K14),"",IF(D8 = "Blank", "Please answer", IF('Application Controls'!J14="FAIL",'Application Controls'!K14,IF('Application Controls'!J14="REVIEW",'Application Controls'!K14,IF('Application Controls'!J14="Fail-Follow up w/Bruce",'Application Controls'!K14,IF('Application Controls'!J14="Review-Follow up w/Bruce",'Application Controls'!K14,""))))))	
+		
+VISR Comments | Column G in General Controls | Column L in Questionnaire		
+=IF('General Controls'!G10 = "","",IF('General Controls'!G10= "Put attachment(s) here", "", IF('General Controls'!G10 = "If Ad-hoc, Please describe", "", IF('General Controls'!G10="Please Describe", "", " | Comments:" & 'General Controls'!G10))))		
